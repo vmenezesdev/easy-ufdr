@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relatório Forense UFDR — {{if .CaseLabel}}{{.CaseLabel}}{{else}}{{.XMLFilename}}{{end}}</title>
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --border: #d8e0ea;
+    --text: #16202a;
+    --muted: #526375;
+    --accent: #0f4c81;
+    --critical: #b91c1c;
+    --critical-bg: #fef2f2;
+    --high: #c2410c;
+    --high-bg: #fff7ed;
+    --medium: #a16207;
+    --medium-bg: #fefce8;
+    --low: #1d4ed8;
+    --low-bg: #eff6ff;
+    --ok: #15803d;
+    --ok-bg: #f0fdf4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text);
+    background: var(--bg);
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: 24px 28px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+  }
+  header h1 { margin: 0 0 6px 0; font-size: 22px; font-weight: 700; }
+  header .sub { opacity: 0.9; font-size: 13px; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .kpi .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .kpi .val { font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--accent); }
+  .kpi.danger .val { color: var(--critical); }
+  .kpi.warn .val { color: var(--high); }
+  section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+    page-break-inside: avoid;
+  }
+  h2 {
+    margin: 0 0 12px 0;
+    font-size: 16px;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+  }
+  h3 { margin: 14px 0 8px 0; font-size: 14px; color: var(--text); }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 8px 18px;
+  }
+  .meta-item { padding: 4px 0; border-bottom: 1px dashed #e6ecf2; }
+  .meta-item .k { font-weight: 600; color: var(--muted); font-size: 11px; display: block; }
+  .meta-item .v { font-family: inherit; word-break: break-word; }
+  .mono { font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: 11.5px; word-break: break-all; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  th, td {
+    text-align: left;
+    padding: 7px 9px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    word-break: break-word;
+  }
+  th { background: #f1f5f9; font-weight: 600; color: #334155; }
+  tr:hover td { background: #f8fafc; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .sev-critical { background: var(--critical-bg); color: var(--critical); border: 1px solid #fecaca; }
+  .sev-high { background: var(--high-bg); color: var(--high); border: 1px solid #fed7aa; }
+  .sev-medium { background: var(--medium-bg); color: var(--medium); border: 1px solid #fef08a; }
+  .sev-low { background: var(--low-bg); color: var(--low); border: 1px solid #bfdbfe; }
+  .badge-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+  .alert-box {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin: 10px 0;
+    font-size: 12px;
+  }
+  .inc-card {
+    border-left: 4px solid var(--accent);
+    background: #f8fafc;
+    padding: 12px 14px;
+    border-radius: 4px;
+    margin-bottom: 12px;
+  }
+  .inc-card.critical { border-left-color: var(--critical); background: var(--critical-bg); }
+  .inc-card.high { border-left-color: var(--high); background: var(--high-bg); }
+  .inc-card.medium { border-left-color: var(--medium); background: var(--medium-bg); }
+  .manip-row td { background: #fef2f2; }
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+    margin-top: 24px;
+  }
+  @media print {
+    body { background: #fff; padding: 0; font-size: 11px; }
+    header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .badge, .inc-card, .manip-row td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    section { box-shadow: none; break-inside: auto; }
+    tr { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Relatório de Análise Forense UFDR</h1>
+    <div class="sub">
+      {{if .CaseLabel}}Caso: <strong>{{.CaseLabel}}</strong> · {{end}}
+      {{if .ClientName}}Cliente: <strong>{{.ClientName}}</strong> · {{end}}
+      Arquivo: <strong>{{.XMLFilename}}</strong> ·
+      Corte Temporal: <strong>{{.CutoffUTC}}</strong> ({{.TimezoneOffset}})
+    </div>
+  </header>
+
+  <div class="kpi-grid">
+    <div class="kpi {{if gt .InconsistenciesCount 0}}danger{{end}}">
+      <div class="label">Inconsistências</div>
+      <div class="val">{{.InconsistenciesCount}}</div>
+    </div>
+    <div class="kpi {{if gt .ManipulatedFilesCount 0}}danger{{end}}">
+      <div class="label">Inversões Temporais (M &lt; C)</div>
+      <div class="val">{{.ManipulatedFilesCount}}</div>
+    </div>
+    <div class="kpi {{if gt .FilesAfterCutoffCount 0}}warn{{end}}">
+      <div class="label">Arquivos Pós-Apreensão</div>
+      <div class="val">{{.FilesAfterCutoffCount}}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Bancos Críticos do Aparelho</div>
+      <div class="val">{{.ImportantDBsCount}}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Artefatos Decodificados</div>
+      <div class="val">{{.TotalArtifactsCount}}</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Total Arquivos Lidos</div>
+      <div class="val">{{.TotalFilesSeen}}</div>
+    </div>
+  </div>
+
+  <section>
+    <h2>1. Ficha do Caso e Metadados</h2>
+    <div class="meta-grid">
+      <div class="meta-item"><span class="k">Cliente / Parte</span><span class="v">{{orDash .ClientName}}</span></div>
+      <div class="meta-item"><span class="k">Caso / Processo</span><span class="v">{{orDash .CaseLabel}}</span></div>
+      <div class="meta-item"><span class="k">Examinador (UFDR)</span><span class="v">{{orDash .ExaminerName}}</span></div>
+      <div class="meta-item"><span class="k">Número do Caso (XML)</span><span class="v">{{orDash .CaseNumber}}</span></div>
+      <div class="meta-item"><span class="k">Nome do Caso (XML)</span><span class="v">{{orDash .CaseName}}</span></div>
+      <div class="meta-item"><span class="k">Local</span><span class="v">{{orDash .CaseLocation}}</span></div>
+      <div class="meta-item"><span class="k">Nº Evidência</span><span class="v">{{orDash .EvidenceNumber}}</span></div>
+      <div class="meta-item"><span class="k">Projeto / Versão Relatório</span><span class="v">{{orDash .ProjectName}} ({{orDash .ReportVersion}})</span></div>
+      <div class="meta-item"><span class="k">Varredura de Malware</span><span class="v">{{orDash .MalwareScanPerformed}}</span></div>
+      <div class="meta-item"><span class="k">Data/Hora da Análise (UTC)</span><span class="v">{{.AnalysisTimestampUTC}}</span></div>
+      <div class="meta-item"><span class="k">Data da Apreensão / Corte (UTC)</span><span class="v">{{.CutoffUTC}} (Fuso: {{.TimezoneOffset}})</span></div>
+      <div class="meta-item"><span class="k">Indexação Completa</span><span class="v">{{.AllTimestampsMode}}</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. Cadeia de Custódia — Hashes e Integridade (SHA-256)</h2>
+    <div class="meta-grid">
+      <div class="meta-item"><span class="k">SHA-256 do report.xml</span><span class="v mono">{{orDash .XMLSHA256}}</span></div>
+      <div class="meta-item"><span class="k">SHA-256 do pacote UFDR</span><span class="v mono">{{orDash .ContainerSHA256}}</span></div>
+      <div class="meta-item"><span class="k">Validação de Checksum</span><span class="v"><strong>{{.ChecksumStatus}}</strong></span></div>
+      <div class="meta-item"><span class="k">Checksum Esperado</span><span class="v mono">{{orDash .ChecksumExpected}}</span></div>
+      <div class="meta-item"><span class="k">Hash do Resultado (SHA-256)</span><span class="v mono">{{orDash .ResultHash}}</span></div>
+      <div class="meta-item"><span class="k">Modificação do Pacote / Checksum (UTC)</span><span class="v">{{orDash .ContainerModTimeUTC}} / {{orDash .ChecksumModTimeUTC}}</span></div>
+    </div>
+  </section>
+
+  {{if .Extractions}}
+  <section>
+    <h2>3. Extrações do Dispositivo ({{len .Extractions}})</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nome</th>
+          <th>Tipo</th>
+          <th>Dispositivo</th>
+          <th>Nome Completo</th>
+          <th>Integridade</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Extractions}}
+        <tr>
+          <td>{{.ID}}</td>
+          <td>{{orDash .Name}}</td>
+          <td>{{orDash .Type}}</td>
+          <td>{{orDash .DeviceName}}</td>
+          <td>{{orDash .FullName}}</td>
+          <td>{{orDash .Integrity}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </section>
+  {{end}}
+
+  <section>
+    <h2>4. Inconsistências Forenses ({{len .Inconsistencies}})</h2>
+    {{if not .Inconsistencies}}
+      <p><span class="badge badge-ok">OK</span> Nenhuma inconsistência automática detectada.</p>
+    {{else}}
+      {{range .Inconsistencies}}
+      <div class="inc-card {{.Severity}}">
+        <div>
+          <span class="badge sev-{{.Severity}}">{{.Severity}}</span>
+          <strong>{{.Category}}</strong> — {{.Summary}} (Total: {{.TotalCount}})
+        </div>
+        <p style="margin:6px 0 4px 0;">{{.Description}}</p>
+      </div>
+      {{end}}
+    {{end}}
+  </section>
+
+  <section>
+    <h2>5. Bancos Críticos do Aparelho ({{.ImportantDBsCount}})</h2>
+    {{if gt .ImportantDBsCount (int64 (len .ImportantDBs))}}
+      <div class="alert-box">
+        Amostra truncada para desempenho do navegador: exibindo <strong>{{len .ImportantDBs}}</strong> de <strong>{{.ImportantDBsCount}}</strong> bancos do aparelho identificados. Consulte o arquivo de caso <code>.ufdr.db</code> ou <code>dados.json</code> para a lista completa.
+      </div>
+    {{end}}
+    {{if not .ImportantDBs}}
+      <p>Nenhum dos 30 bancos críticos monitorados foi alterado após a data da apreensão.</p>
+    {{else}}
+      <table>
+        <thead>
+          <tr>
+            <th>Arquivo</th>
+            <th>Descrição Forense</th>
+            <th>Caminho Lógico</th>
+            <th>Modificação (UTC)</th>
+            <th>Tamanho</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .ImportantDBs}}
+          <tr>
+            <td><strong>{{.FileName}}</strong></td>
+            <td>{{.ImportantDBDesc}}</td>
+            <td class="mono">{{orDash .LogicalPath}}</td>
+            <td>{{orDash .ModifiedUTC}}</td>
+            <td>{{formatBytes .SizeBytes}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    {{end}}
+  </section>
+
+  <section>
+    <h2>6. Arquivos Pós-Apreensão e Inversão Temporal (Exibindo {{len .Files}} de {{.TotalFilesRetained}})</h2>
+    {{if gt .TotalFilesRetained (int64 (len .Files))}}
+      <div class="alert-box">
+        Amostra truncada: exibindo os primeiros <strong>{{len .Files}}</strong> registros de um total de <strong>{{.TotalFilesRetained}}</strong> arquivos retidos (limite configurado: {{.HTMLMaxRows}}). Utilize o aplicativo ou o JSON completo para acesso integral.
+      </div>
+    {{end}}
+    {{if not .Files}}
+      <p>Nenhum arquivo retido para os critérios da análise.</p>
+    {{else}}
+      <table>
+        <thead>
+          <tr>
+            <th>Arquivo</th>
+            <th>Tag</th>
+            <th>Caminho</th>
+            <th>Criação (UTC)</th>
+            <th>Modificação (UTC)</th>
+            <th>Flags</th>
+            <th>Tamanho</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Files}}
+          <tr class="{{if .IsTimestampManipulated}}manip-row{{end}}">
+            <td><strong>{{.FileName}}</strong></td>
+            <td>{{.Tag}}</td>
+            <td class="mono">{{orDash .LogicalPath}}</td>
+            <td>{{orDash .CreatedUTC}}</td>
+            <td>{{orDash .ModifiedUTC}}</td>
+            <td>
+              {{if .IsTimestampManipulated}}<span class="badge sev-critical">M &lt; C</span> {{end}}
+              {{if .IsAfterCutoff}}<span class="badge sev-high">Pós-apreensão</span>{{end}}
+            </td>
+            <td>{{formatBytes .SizeBytes}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    {{end}}
+  </section>
+
+  <section>
+    <h2>7. Resumo de Artefatos Decodificados ({{.TotalArtifactsCount}} total)</h2>
+    {{if not .ModelSummary}}
+      <p>Nenhum artefato decodificado retido.</p>
+    {{else}}
+      <table>
+        <thead>
+          <tr>
+            <th>Categoria (Modelo Cellebrite)</th>
+            <th>Total Retido</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .ModelSummary}}
+          <tr>
+            <td><strong>{{.ModelType}}</strong></td>
+            <td>{{.Count}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+
+      {{range .ArtifactSections}}
+      <h3>{{.ModelType}} ({{.TotalCount}} registros)</h3>
+      {{if gt .TotalCount (int64 (len .Rows))}}
+        <div class="alert-box">
+          Amostra truncada para <strong>{{.ModelType}}</strong>: exibindo <strong>{{len .Rows}}</strong> de <strong>{{.TotalCount}}</strong> registros (limite por seção: {{$.HTMLMaxRows}}).
+        </div>
+      {{end}}
+      <table>
+        <thead>
+          <tr>
+            <th>Data/Hora (UTC)</th>
+            <th>Fonte</th>
+            <th>Título</th>
+            <th>Subtítulo / Resumo</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          <tr>
+            <td>{{orDash .TimestampUTC}}</td>
+            <td>{{orDash .Source}}</td>
+            <td><strong>{{orDash .Title}}</strong></td>
+            <td>{{orDash .Subtitle}}</td>
+            <td>{{orDash .DeletedState}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+      {{end}}
+    {{end}}
+  </section>
+
+  {{if .Images}}
+  <section>
+    <h2>8. Imagens Forenses ({{len .Images}})</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Chave</th>
+          <th>Caminho</th>
+          <th>Tipo</th>
+          <th>Tamanho</th>
+          <th>SHA-256</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Images}}
+        <tr>
+          <td>{{orDash .ImageKey}}</td>
+          <td class="mono">{{orDash .Path}}</td>
+          <td>{{orDash .ImageType}}</td>
+          <td>{{orDash .SizeDisplay}}</td>
+          <td class="mono">{{orDash .SHA256}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </section>
+  {{end}}
+
+  <footer>
+    Gerado por {{.EngineVersion}} (Schema v{{.SchemaVersion}}) · Relatório autocontido pronto para impressão / PDF.
+  </footer>
+</div>
+</body>
+</html>

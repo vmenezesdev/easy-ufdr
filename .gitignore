@@ -1,0 +1,31 @@
+# Build and distribution artifacts
+dist/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.coverprofile
+coverage.out
+
+# Forensic evidence and generated case databases (never commit case data)
+*.ufdr
+*.ufdr.db
+*.ufdr.db-wal
+*.ufdr.db-shm
+*.ufdr.db-journal
+*.z[0-9][0-9]
+*.sha256
+*.sha256sum
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.iml
+*.swp
+*.swo
+*~
